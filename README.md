@@ -2,9 +2,9 @@
 [![Open in Visual Studio Code](https://classroom.github.com/assets/open-in-vscode-2e0aaae1b6195c2367325f4f02e2d04e9abb55f0b24a779b69b11b9e10269abc.svg)](https://classroom.github.com/online_ide?assignment_repo_id=21940648&assignment_repo_type=AssignmentRepo)
 # Topological screen identifies hundreds of Cp190- and CTCF-dependent Drosophila chromatin insulator elements
 ### Members
-* 吳帛恩, 112207433
-* 林福田, 114971013
-* 彭珮蓉, 114753210
+* 黃子維Duncan, 113306033
+* 艾妮卡Erica, 115703157
+* 陳心祈Aaron, 113306025
 
 
 ### Demo 
