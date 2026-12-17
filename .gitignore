@@ -1,0 +1,17 @@
+.DS_Store
+
+# 忽略所有 gcmap 檔案
+*.gcmap
+*.gcmap.gz
+
+# 忽略解壓縮後的暫存檔
+*.tmp
+
+# Large Figure 2A GEO downloads
+data/fig2a/*.gz
+
+# 忽略 Python 快取
+__pycache__/
+*.pyc
+# Local R command history
+.Rhistory
