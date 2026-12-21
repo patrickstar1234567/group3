@@ -1,0 +1,18 @@
+# GO 分析環境：R + DESeq2 + clusterProfiler（不想用 conda 的話，也可以在 RStudio 用 BiocManager 裝，見 code/go_analysis/README.md）
+# 建立：conda env create -f code/env/r-go.yml
+name: fp-r
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base>=4.4
+  - bioconductor-rtracklayer
+  - bioconductor-genomicranges
+  - bioconductor-genomicfeatures
+  - bioconductor-txdb.dmelanogaster.ucsc.dm6.ensgene
+  - bioconductor-org.dm.eg.db
+  - bioconductor-deseq2
+  - bioconductor-clusterprofiler
+  - bioconductor-enrichplot
+  - r-ggplot2
+  - r-stringr

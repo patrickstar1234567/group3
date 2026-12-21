@@ -1,0 +1,15 @@
+# Fig 2A 環境：bedtools + UCSC 工具 + pyGenomeTracks
+# 建立：conda env create -f code/env/tracks.yml
+name: fp-tracks
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.10
+  - pygenometracks=3.9
+  - bedtools
+  - ucsc-bedgraphtobigwig
+  - ucsc-bigwigmerge
+  - ucsc-liftover
+  - openpyxl
+  - wget

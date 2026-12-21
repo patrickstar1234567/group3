@@ -15,3 +15,11 @@ __pycache__/
 *.pyc
 # Local R command history
 .Rhistory
+
+# Fig 2A / GO（Aaron）：下載的原始資料與中間檔不上傳
+data/raw/
+data/processed/
+data/ref/
+*.wig.gz
+*.bed.gz
+*.bw

@@ -1,0 +1,4 @@
+門檻：padj < 0.05 且 |log2FC| > 1
+有表現的基因數：6781
+Cp190_KO vs Control：上調 366、下調 267
+CTCF_KO vs Control：上調 227、下調 95
