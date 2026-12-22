@@ -1,15 +1,17 @@
 # Reproduction of Figure 1C
 
-his repository documents the process and methodology used to reproduce **Figure 1C** from the study *"Topological screen identifies hundreds of Cp190- and CTCF-dependent Drosophila chromatin insulator elements"* (Kahn et al., 2023).
+This repository documents the process and methodology used to reproduce **Figure 1C** from the study *"Topological screen identifies hundreds of Cp190- and CTCF-dependent Drosophila chromatin insulator elements"* (Kahn et al., 2023).
 
-The goal was to generate a hierarchical clustering dendrogram of Hi-C data to compare the chromatin topological similarity between **Control (Ras3)**, **Cp190-KO**, and **CTCF-KO** Drosophila cell lines.
+The goal is to generate a hierarchical clustering dendrogram of Hi-C data to compare the chromatin topological similarity between **Control (Ras3)**, **Cp190-KO (CP-R6)**, and **CTCF-KO (CTCF 19.7-1c)** *Drosophila* cell lines.
 
 ## 1. Prerequisites
 
 ### Data Source
-The raw Hi-C data was obtained from the Gene Expression Omnibus (GEO) under accession **GSE198760**.
-- **Resolution**: 5kb (raw `.gcmap` files)
-- **Genome Build**: dm6
+The raw Hi-C contact maps were obtained from the Gene Expression Omnibus (GEO) under accession **GSE198760**.
+- **Format**: `.gcmap.gz` (gzip-compressed HDF5 files)
+- **Analysis Resolution**: 40kb (extracted from the `/chr/40kb` dataset inside each `.gcmap` file)
+- **Genome Build**: dm6 *(note: the paper reports using dm3 coordinates for cross-dataset comparisons and dm6 for visualization/reporting)*
+- **Chromosomes Analyzed**: `chr2L`, `chr2R`, `chr3L`, `chr3R`, `chrX`
 
 | Sample Name | Condition | GEO Accession | File Name |
 | :--- | :--- | :--- | :--- |
@@ -20,15 +22,15 @@ The raw Hi-C data was obtained from the Gene Expression Omnibus (GEO) under acce
 | **CTCF_rep1** | CTCF-KO | GSM5956406 | `GSM5956406_CTCF_rep1_05k_dm6.gcmap.gz` |
 | **CTCF_rep2** | CTCF-KO | GSM5956407 | `GSM5956407_CTCF_rep2_05k_dm6.gcmap.gz` |
 
-
 ### Environment & Tools
-The analysis was performed on **macOS** using **Python 3.9**.
+The analysis is implemented in **R** using base R (`stats`, `utils`, `graphics`) and the Bioconductor package **`rhdf5`**.
 
-**Required Python Packages:**
-```bash
-pip install numpy pandas scipy matplotlib h5py
-```
-*Note: While `gcMapExplorer` was the original tool used in the paper, I utilized `h5py` to directly access the HDF5-based `.gcmap` files for greater flexibility and to resolve dependency issues.*
+**Required R Package:**
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+  install.packages("BiocManager")
+}
+BiocManager::install("rhdf5")
 
 ## 2. Methodology
 
