@@ -39,6 +39,7 @@ The reproduction follows the statistical methods described in the original paper
 2. **Bin Filtering**: Retained only bins that, across **all six experiments**, are not flagged as no-data (`TRUE` or `1`) and have at least **2 non-zero contact entries** (`rowSums(matrix > 0, na.rm = TRUE) >= 2`).
 3. **Contact-Pair Selection**: Extracted the **upper triangle** of each chromosome matrix, excluding the diagonal (`bins_apart >= 1`) and pairs separated by more than **40 bins** (`40 × 40 kb = 1.6 Mb`), keeping only pairs where both bins are valid in all six experiments.
 4. **Correlation & Clustering**: Combined comparable bin pairs across all five chromosomes, calculated pairwise **Spearman rank correlations (ρ)** using `pairwise.complete.obs`, computed the distance matrix as **`1 - |ρ|`**, and performed **Hierarchical Clustering** using the **Average Linkage (UPGMA)** method (`hclust(..., method = "average")`).
+5. **Robustness Check (Fig. S4)**: Repeated the hierarchical clustering across four parameter combinations—Spearman (`ρ`) and Pearson (`r`) correlation paired with `average` (UPGMA) and `complete` linkage—to verify whether cluster structure is stable across methods.
 
 ## 3. Step-by-Step Reproduction Guide
 
@@ -84,6 +85,8 @@ tree        <- hclust(as.dist(distance), method = "average")
 ```
 
 ## 5. Output
-The script saves the following files to `results/fig1c/`:
-- `results/fig1c/figure1C_clustering.png` — Reproduced hierarchical clustering dendrogram (1600 × 1200 px, 200 dpi).
+The script prints the leaf ordering for each robustness variant to the console and saves the following files to `results/fig1c/`:
+- `results/fig1c/figure1C_clustering.png` — Reproduced hierarchical clustering dendrogram (`1600 × 1300 px`, `200 dpi`).
 - `results/fig1c/figure1C_spearman_matrix.csv` — Pairwise Spearman correlation matrix rounded to 5 decimal places.
+- `results/fig1c/figure1C_robustness.png` — 2×2 robustness check dendrogram grid (`2000 × 1800 px`, `200 dpi`) comparing `spearman`/`pearson` correlation and `average`/`complete` linkage.
+
