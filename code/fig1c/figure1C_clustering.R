@@ -150,26 +150,101 @@ tree     <- hclust(as.dist(distance), method = "average")
 # ---------------------------------------------------------------------
 # 8. DRAW AND SAVE FIGURE 1C
 # ---------------------------------------------------------------------
-draw_tree <- function(hclust_obj, title_text, ylab_expr) {
-  par(mar = c(2, 7, 3, 1), mgp = c(5, 1, 0))
+draw_tree <- function(hclust_obj, title_text, ylab_expr, cex_labels = 0.9, mar = c(9, 5.5, 3, 1)) {
+  old_par <- par(mar = mar, mgp = c(4, 0.8, 0))
+  on.exit(par(old_par), add = TRUE)
+  
+  dend  <- as.dendrogram(hclust_obj)
+  h_min <- min(hclust_obj$height)
+  h_max <- max(hclust_obj$height)
+  pad   <- (h_max - h_min) * 0.12
+  if (pad == 0) pad <- h_max * 0.05
+  
   plot(
-    hclust_obj,
-    hang = -1,
-    las  = 1,
-    main = title_text,
-    sub  = "",
-    xlab = "",
-    ylab = ylab_expr
+    dend,
+    ylim    = c(max(0, h_min - pad), h_max + pad),
+    leaflab = "none",           # hide default labels at y = 0
+    las     = 1,
+    main    = title_text,
+    xlab    = "",
+    ylab    = ylab_expr
+  )
+  
+  # Place labels evenly below the zoomed branches (same visual effect as hang = -1)
+  mtext(
+    text = labels(dend),
+    side = 1,
+    at   = seq_along(labels(dend)),
+    las  = 2,
+    line = 0.5,
+    cex  = cex_labels
   )
 }
 
-# Display in active graphics device
-draw_tree(tree, "Hi-C experiment clustering", expression("Branch length (1 - " * rho * ")"))
-
 # Save high-resolution PNG
-png(file.path(output_dir, "figure1C_clustering.png"), width = 1600, height = 1200, res = 200)
+png(file.path(output_dir, "figure1C_clustering.png"), width = 1600, height = 1300, res = 200)
 draw_tree(tree, "Hi-C experiment clustering", expression("Branch length (1 - " * rho * ")"))
 dev.off()
 
 # Save Spearman correlation matrix
 write.csv(round(correlation, 5), file.path(output_dir, "figure1C_spearman_matrix.csv"))
+
+# ---------------------------------------------------------------------
+# 9. ROBUSTNESS CHECK (four variations, Fig. S4)
+# ---------------------------------------------------------------------
+variants <- list(
+  list(cor = "spearman", link = "average"),
+  list(cor = "spearman", link = "complete"),
+  list(cor = "pearson",  link = "average"),
+  list(cor = "pearson",  link = "complete")
+)
+
+draw_variants <- function(verbose = FALSE) {
+  old_par <- par(mfrow = c(2, 2), mar = c(8.5, 5, 3, 1), mgp = c(3.5, 0.7, 0))
+  on.exit(par(old_par), add = TRUE)
+  
+  for (v in variants) {
+    r    <- cor(contacts, method = v$cor, use = "pairwise.complete.obs")
+    t    <- hclust(as.dist(1 - abs(r)), method = v$link)
+    dend <- as.dendrogram(t)
+    
+    h_min <- min(t$height)
+    h_max <- max(t$height)
+    pad   <- (h_max - h_min) * 0.12
+    if (pad == 0) pad <- h_max * 0.05
+    
+    ylab_expr <- if (v$cor == "spearman") {
+      expression("Branch length (1 - " * rho * ")")
+    } else {
+      "Branch length (1 - r)"
+    }
+    
+    plot(
+      dend,
+      ylim    = c(max(0, h_min - pad), h_max + pad),
+      leaflab = "none",
+      las     = 1,
+      xlab    = "",
+      ylab    = ylab_expr,
+      main    = paste(v$cor, "+", v$link)
+    )
+    
+    mtext(
+      text = labels(dend),
+      side = 1,
+      at   = seq_along(labels(dend)),
+      las  = 2,
+      line = 0.5,
+      cex  = 0.75
+    )
+    
+    if (verbose) {
+      cat(v$cor, "+", v$link, "-> order:", paste(labels(dend), collapse = " | "), "\n")
+    }
+  }
+}
+
+cat("\nRobustness check (order of samples in each tree):\n")
+png(file.path(output_dir, "figure1C_robustness.png"), width = 2000, height = 1800, res = 200)
+draw_variants(verbose = TRUE)
+dev.off()
