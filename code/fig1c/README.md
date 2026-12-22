@@ -1,6 +1,6 @@
 # Reproduction of Figure 1C
 
-This repository documents the process and methodology used to reproduce **Figure 1C** from the study *"Topological screen identifies hundreds of Cp190- and CTCF-dependent Drosophila chromatin insulator elements"* (Kahn et al., 2023).
+his repository documents the process and methodology used to reproduce **Figure 1C** from the study *"Topological screen identifies hundreds of Cp190- and CTCF-dependent Drosophila chromatin insulator elements"* (Kahn et al., 2023).
 
 The goal was to generate a hierarchical clustering dendrogram of Hi-C data to compare the chromatin topological similarity between **Control (Ras3)**, **Cp190-KO**, and **CTCF-KO** Drosophila cell lines.
 
