@@ -11,7 +11,7 @@ library(rhdf5)
 # 0. SETTINGS 
 # ---------------------------------------------------------------------
 input_dir   <- "HiC_Data"      # folder with the six .gcmap.gz files
-output_dir  <- "results"       # figures and tables are saved here
+output_dir <- "results/fig1c"       # figures and tables are saved here
 chromosomes <- c("chr2L", "chr2R", "chr3L", "chr3R", "chrX")
 resolution  <- "40kb"          # bin size used in the paper's Fig. 1C
 max_bins_apart <- 40           # 40 bins x 40 kb = 1.6 Mb (paper's limit)
