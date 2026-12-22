@@ -1,216 +1,142 @@
-# === 最終整合與視覺完美復現版 ===
-library(sva)
-library(limma)
-library(dendextend) # 必須載入此套件來處理旋轉
+# =====================================================================
+# Figure 1C (Kahn et al., 2023)
+# Hierarchical clustering of six Hi-C experiments
+# Genome assembly: dm6
+# Resolution: 40 kb
+# =====================================================================
 
-# 1. 設定樣本與染色體
-sample_bases <- c(
-  "GSM5956402_RAS3_rep1_05k_dm6", "GSM5956403_RAS3_rep2_05k_dm6",
-  "GSM5956404_CPR6_rep1_05k_dm6", "GSM5956405_CPR6_rep2_05k_dm6",
-  "GSM5956406_CTCF_rep1_05k_dm6", "GSM5956407_CTCF_rep2_05k_dm6"
-)
-labels <- c("Control_r1", "Control_r2", "Cp190_r1", "Cp190_r2", "CTCF_r1", "CTCF_r2")
+library(rhdf5)
 
-target_chroms <- c("chr2L", "chr2R", "chr3L", "chr3R", "chr4", "chrX")
+# ---------------------------------------------------------------------
+# 0. SETTINGS 
+# ---------------------------------------------------------------------
+input_dir   <- "HiC_Data"      # folder with the six .gcmap.gz files
+output_dir  <- "results"       # figures and tables are saved here
+chromosomes <- c("chr2L", "chr2R", "chr3L", "chr3R", "chrX")
+resolution  <- "40kb"          # bin size used in the paper's Fig. 1C
+max_bins_apart <- 40           # 40 bins x 40 kb = 1.6 Mb (paper's limit)
+min_contacts   <- 2            # a bin needs at least 2 non-zero contacts
 
-# 2. 讀取並合併全基因組數據
-cat("正在讀取全基因組數據...\n")
-combined_data <- NULL
+dir.create(output_dir, showWarnings = FALSE)
 
-for (i in 1:length(sample_bases)) {
-  # cat(paste0("  讀取樣本: ", labels[i], "... ")) 
-  # (為了版面整潔，註解掉逐行印出，保留總體進度)
-  sample_genome_vec <- c()
+# ---------------------------------------------------------------------
+# 1. IDENTIFY AND ORDER THE SIX FILES
+# ---------------------------------------------------------------------
+files <- list.files(input_dir, pattern = "dm6\\.gcmap\\.gz$", full.names = TRUE)
+
+# Work out the cell line and replicate number from each file name
+cell_line <- ifelse(grepl("RAS3", files), "Control",
+                    ifelse(grepl("CPR6", files), "Cp190-KO", "CTCF-KO"))
+replicate <- sub(".*_rep([0-9]+)_.*", "\\1", basename(files))
+
+# Sort in the paper's order: Control, Cp190-KO, CTCF-KO
+order_samples <- order(factor(cell_line, c("Control", "Cp190-KO", "CTCF-KO")), replicate)
+files  <- files[order_samples]
+labels <- paste0(cell_line[order_samples], " (rep. ", replicate[order_samples], ")")
+
+print(data.frame(label = labels, file = basename(files)))  # check this!
+
+# ---------------------------------------------------------------------
+# 2. READ THE HI-C MATRICES
+# ---------------------------------------------------------------------
+read_one_file <- function(gz_file) {
+  # unzip to a temporary file
+  tmp <- tempfile(fileext = ".h5")
+  zipped   <- gzfile(gz_file, "rb")
+  unzipped <- file(tmp, "wb")
+  repeat {
+    piece <- readBin(zipped, "raw", n = 5e7)
+    if (length(piece) == 0) break
+    writeBin(piece, unzipped)
+  }
+  close(zipped); close(unzipped)
   
-  for (chrom in target_chroms) {
-    fname <- paste0(sample_bases[i], "_", chrom, "_40k_matrix.txt")
-    
-    if(file.exists(fname)) {
-      mat <- as.matrix(read.table(fname))
-      mat[mat < 2] <- NA 
-      
-      idx <- which(upper.tri(mat), arr.ind = TRUE)
-      dist <- abs(idx[,1] - idx[,2])
-      mask <- dist > 0 & dist <= 40
-      
-      mat_fixed <- as.matrix(read.table(fname))
-      valid_vals_fixed <- mat_fixed[idx[mask,]]
-      
-      sample_genome_vec <- c(sample_genome_vec, valid_vals_fixed)
-    }
+  # read the contact matrix and the "no data" flags of each chromosome
+  matrices <- list()
+  no_data  <- list()
+  for (chr in chromosomes) {
+    matrices[[chr]] <- h5read(tmp, paste0("/", chr, "/", resolution))
+    flags           <- h5read(tmp, paste0("/", chr, "/", resolution, "-bNoData"))
+    no_data[[chr]]  <- as.character(flags) %in% c("TRUE", "1")
   }
   
-  if (is.null(combined_data)) {
-    combined_data <- data.frame(sample_genome_vec)
-  } else {
-    if(nrow(combined_data) == length(sample_genome_vec)) {
-      combined_data <- cbind(combined_data, sample_genome_vec)
-    }
-  }
+  unlink(tmp)                       # delete the temporary file
+  list(matrices = matrices, no_data = no_data)
 }
-colnames(combined_data) <- labels
 
-# 3. 準備 ComBat
-cat("數據讀取完成。開始進行 ComBat 批次修正...\n")
-log_data <- log2(combined_data + 1)
-batch <- c(1, 2, 1, 2, 1, 2)
-mod <- model.matrix(~as.factor(c("Control", "Control", "Cp190", "Cp190", "CTCF", "CTCF")))
-combat_data <- ComBat(dat = as.matrix(log_data), batch = batch, mod = mod, par.prior = TRUE)
+# ---------------------------------------------------------------------
+# 3. READ ALL SIX FILES
+# ---------------------------------------------------------------------
+cat("Reading the six files...\n")
+data <- lapply(files, read_one_file)
+names(data) <- labels
 
-# 4. 計算相關係數與聚類
-cat("計算 Spearman 相關係數...\n")
-cor_mat <- cor(combat_data, method = "spearman")
-dist_mat <- as.dist(1 - cor_mat)
-hclust_res <- hclust(dist_mat, method = "average")
+# ---------------------------------------------------------------------
+# 4.IDENTIFY VALID BINS
+#
+# Keep bins that are not flagged as no-data in all six experiments.
+# ---------------------------------------------------------------------
+good_bins <- list()
+for (chr in chromosomes) {
+  keep <- rep(TRUE, length(data[[1]]$no_data[[chr]]))
+  for (s in data) {
+    has_data  <- !s$no_data[[chr]]
+    enough    <- rowSums(s$matrices[[chr]] > 0, na.rm = TRUE) >= min_contacts
+    keep      <- keep & has_data & enough
+  }
+  good_bins[[chr]] <- keep
+  cat(chr, ":", sum(keep), "good bins out of", length(keep), "\n")
+}
 
-# ==========================================
-# === 5. 最終視覺調整 (Visual Tweaking) ===
-# ==========================================
+# ---------------------------------------------------------------------
+# 5. EXTRACT COMPARABLE CONTACT-MAP VALUES
+#
+# Use the upper triangle, excluding the diagonal.
+# Include bin pairs no more than 40 bins apart.
+# Both bins must be valid in all six experiments.
+# ---------------------------------------------------------------------
+pieces <- list()
+for (chr in chromosomes) {
+  first_matrix <- data[[1]]$matrices[[chr]]
+  bins_apart   <- col(first_matrix) - row(first_matrix)   # distance of each pair
+  both_good    <- outer(good_bins[[chr]], good_bins[[chr]], "&")
+  use          <- bins_apart >= 1 & bins_apart <= max_bins_apart & both_good
+  
+  # pull the same bin pairs out of each of the six samples
+  pieces[[chr]] <- sapply(data, function(s) as.numeric(s$matrices[[chr]][use]))
+}
+contacts <- do.call(rbind, pieces)      
+cat("Bin pairs compared:", nrow(contacts), "\n")
 
-cat("正在繪製最終圖表 (Figure_1C_Final_Correction_v2.png)...\n")
+# ---------------------------------------------------------------------
+# 6. CALCULATE SPEARMAN CORRELATIONS
+#    Spearman correlation: 1 = identical ranking of contacts, 0 = unrelated
+# ---------------------------------------------------------------------
+correlation <- cor(contacts, method = "spearman", use = "pairwise.complete.obs")
+print(round(correlation, 4))
 
-# A. 準備旋轉 (確保 Control -> Cp190 -> CTCF)
-dend <- as.dendrogram(hclust_res)
-target_order_ids <- c("Control_r1", "Control_r2", "Cp190_r1", "Cp190_r2", "CTCF_r1", "CTCF_r2")
-dend_rotated <- rotate(dend, target_order_ids)
+# ---------------------------------------------------------------------
+# 7.  CALCULATE DISTANCE AND PERFORM HIERARCHICAL CLUSTERING
+#
+# Distance = 1 - |Spearman correlation|
+# Linkage method = average (UPGMA)
+# ---------------------------------------------------------------------
+distance <- 1 - abs(correlation)
+tree     <- hclust(as.dist(distance), method = "average")
 
-# B. 更新標籤名稱 (Format Labels)
-new_labels <- c(
-  "Control (rep. 1)", "Control (rep. 2)", 
-  "Cp190-KO (rep. 1)", "Cp190-KO (rep. 2)", 
-  "CTCF-KO (rep. 1)", "CTCF-KO (rep. 2)"
-)
-labels(dend_rotated) <- new_labels
+# ---------------------------------------------------------------------
+# 8. DRAW AND SAVE THE TREE
+# ---------------------------------------------------------------------
+draw_tree <- function() {
+  par(mar = c(2, 7, 3, 1), mgp = c(5, 1, 0))
+  plot(tree, hang = -1, las = 1, main = "Hi-C experiment clustering",
+       sub = "", xlab = "", ylab = "Branch length (1 - rho)")
+}
 
-# C. 轉回 hclust 物件 (讓 hang 參數生效)
-hclust_final <- as.hclust(dend_rotated)
+draw_tree()                                              
 
-# D. 設定畫布
-# 【修改 1】將 width 從 500 增加到 550，給長標題更多橫向空間
-png("Figure_1C_Final_Correction_v2.png", width = 550, height = 700, res = 100)
-
-# E. 設定邊界
-# 順序：下、左、上、右
-# 【修改 2】將上邊界 (第3個數值) 從 5 增加到 6，給標題更多縱向空間
-par(mar = c(7, 6, 6, 2))
-
-# F. 計算 Y 軸刻度
-min_h <- min(hclust_final$height)
-max_h <- max(hclust_final$height)
-yticks <- seq(from = min_h, to = max_h, length.out = 5) 
-ytick_labels <- sprintf("%.3f", yticks) 
-
-# G. 繪圖
-plot(hclust_final,
-     hang = 0.05,       # 短垂線
-     axes = FALSE,      
-     ann = FALSE,       
-     main = "",
-     cex = 0.9)         
-
-# H. 手動繪製 Y 軸
-axis(side = 2, at = yticks, labels = ytick_labels, las = 0, lwd = 1.5)         
-
-# I. 加入標籤與標題
-title(ylab = expression("Branch length " * (1 - rho)), line = 4, cex.lab = 1.2)
-# 字體大小維持 1.3
-title(main = "Reproduction of Hi-C experiment clustering", cex.main = 1.3)
-
+png(file.path(output_dir, "figure1C_clustering.png"), width = 1600, height = 1200, res = 200)
+draw_tree()
 dev.off()
-cat("完成！請查看檔案: Figure_1C_Final_Correction_v2.png\n")
 
-
-##################################################################
-# ==========================================
-# === 6. 加分題：佐證圖表 (修正版) ===
-# ==========================================
-
-# 安裝並載入必要的繪圖套件 (如果還沒裝過)
-if (!require("pheatmap")) install.packages("pheatmap")
-library(pheatmap)
-
-# --- 準備工作：統一將名稱改為論文格式 ---
-# 建立一個新名稱的向量，順序必須跟原始數據 (Control_r1...CTCF_r2) 一致
-formal_names <- c(
-  "Control (rep. 1)", "Control (rep. 2)", 
-  "Cp190-KO (rep. 1)", "Cp190-KO (rep. 2)", 
-  "CTCF-KO (rep. 1)", "CTCF-KO (rep. 2)"
-)
-
-# 替換相關係數矩陣的名稱
-cor_mat_fixed <- cor_mat
-rownames(cor_mat_fixed) <- formal_names
-colnames(cor_mat_fixed) <- formal_names
-
-# 替換 PCA 數據的名稱
-combat_data_fixed <- combat_data
-colnames(combat_data_fixed) <- formal_names
-
-
-# --- 圖表 A: 標準樣式熱力圖 (Standard Heatmap) ---
-png("Figure_S1_Heatmap_Standard.png", width = 800, height = 600, res = 100)
-
-# 使用 pheatmap 繪製
-# display_numbers = TRUE: 直接把相關係數寫在格子上 (最直觀)
-# cluster_rows/cols = TRUE: 讓它自動把相似的聚在一起 (跟樹狀圖邏輯一樣)
-pheatmap(cor_mat_fixed, 
-         display_numbers = TRUE,   # 顯示數值
-         number_format = "%.3f",   # 小數點後三位
-         fontsize_number = 12,     # 數字大小
-         color = colorRampPalette(c("navy", "white", "firebrick3"))(100), # 藍(低)-白-紅(高) 標準配色
-         border_color = "grey60",  # 格子邊框
-         main = "Spearman Correlation Matrix",
-         angle_col = 45)           # 欄位名稱旋轉 45 度避免重疊
-
-dev.off()
-cat("圖表 A (標準熱力圖) 已輸出: Figure_S1_Heatmap_Standard.png\n")
-
-
-# --- 圖表 B: PCA 主成分分析 (修正標籤與邊界) ---
-png("Figure_S2_PCA_Fixed.png", width = 700, height = 600, res = 100)
-
-# 1. 計算 PCA
-pca_res <- prcomp(t(combat_data_fixed)) # 使用改名後的數據
-pc1_var <- round(summary(pca_res)$importance[2, 1] * 100, 1)
-pc2_var <- round(summary(pca_res)$importance[2, 2] * 100, 1)
-
-# 2. 設定繪圖範圍 (解決字被切掉的問題)
-# 找出 X 和 Y 軸的最大最小值，然後往外擴張 20%
-x_limits <- range(pca_res$x[,1]) * 1.3
-y_limits <- range(pca_res$x[,2]) * 1.3
-
-# 3. 設定顏色與形狀
-# Control=藍, Cp190=紅, CTCF=綠
-group_colors <- c("blue", "blue", "red", "red", "green", "green") 
-# Rep1=圓形(19), Rep2=三角形(17) (實心圖案比較清楚)
-batch_shapes <- c(19, 17, 19, 17, 19, 17) 
-
-# 4. 畫圖 (主體)
-plot(pca_res$x[,1], pca_res$x[,2], 
-     col = group_colors, 
-     pch = batch_shapes,
-     cex = 2.5, # 點大一點
-     xlab = paste0("PC1 (", pc1_var, "%) - Biological Difference"),
-     ylab = paste0("PC2 (", pc2_var, "%)"),
-     main = "PCA: Biological Grouping vs. Batch",
-     xlim = x_limits, # 套用擴大的範圍
-     ylim = y_limits)
-
-# 5. 加入標籤 (使用正式名稱)
-# pos = 3 (上方), pos = 1 (下方) -> 自動錯開
-text(pca_res$x[,1], pca_res$x[,2], 
-     labels = rownames(pca_res$x), 
-     pos = c(3, 1, 3, 1, 3, 1), # 讓標籤一上一下跳動，避免重疊
-     cex = 0.9, font = 2)
-
-# 6. 加入圖例
-legend("bottomright", 
-       legend = c("Control", "Cp190-KO", "CTCF-KO", "Rep. 1", "Rep. 2"),
-       col = c("blue", "red", "green", "black", "black"),
-       pch = c(15, 15, 15, 19, 17),
-       pt.cex = 1.5,
-       bg = "white")
-
-dev.off()
-cat("圖表 B (PCA) 已輸出: Figure_S2_PCA_Fixed.png\n")
-
+write.csv(round(correlation, 5), file.path(output_dir, "figure1C_spearman_matrix.csv"))
