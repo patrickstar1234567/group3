@@ -11,7 +11,15 @@ Kahn TG, Savitsky M, Kuong C, Jacquier C, Cavalli G, Chang JM, Schwartz YB. *Sci
 * 陳心祈 Aaron, 113306025 — Fig. 2A（ChIP-seq + RNA-seq 訊號軌）、GO 富集分析
 
 ### Demo
-在 repo 根目錄執行。每支程式都用 `--input` / `--output` 指定輸入與輸出（省略時用下面的預設值）。
+| 項目 | 資料與環境 | 操作說明 |
+| --- | --- | --- |
+| Fig. 1C | 六份 dm6 Hi-C 矩陣放在 `HiC_Data/`，使用 R 與 `rhdf5` | [Fig. 1C README](code/fig1c/README.md) |
+| Fig. 2A | 使用 `fp-tracks`，下載 ChIP-seq、RNA-seq、H3K27me3 和參考檔 | [Fig. 2A README](code/fig2a/README.md) |
+| Fig. 2B | 使用 repo 內的六份 5 kb dm6 CSV。若要重新擷取 CSV，再下載 GEO 的矩陣 | [Fig. 2B README](code/fig2b/README.md) |
+| Fig. 6B | 六份 5 kb dm3 Hi-C 矩陣放在 `data/fig6_data/`，搭配 repo 內的 Table S3、Python 和 `Rscript` | [Fig. 6B README](code/fig6b/ReadME.md) |
+| GO 富集分析 | 使用 `fp-r`，下載六個樣本的 RNA-seq BED 檔 | [GO 分析 README](code/go_analysis/README.md) |
+
+先依各操作說明安裝套件、準備資料，再從 repo 根目錄執行下列指令。
 
 ```bash
 # Fig. 2A：bithorax complex 訊號軌
@@ -29,7 +37,11 @@ Rscript code/go_analysis/03_go_enrichment.R --input results/go_analysis --output
 # Fig. 1C：Hi-C 階層式分群與穩健性檢查（需先將 6 個 dm6.gcmap.gz 放入 HiC_Data/）
 Rscript code/fig1c/figure1C_clustering.R
 
-# Fig. 2B / 6B：見各資料夾的 README
+# Fig. 2B：使用 repo 內的六份 CSV 繪圖
+(cd results/fig2b && python ../../code/fig2b/plot_Fig2B.py)
+
+# Fig. 6B：使用六份 dm3 Hi-C 矩陣重算 Cp190-KO 曲線
+python code/fig6b/reproduce_fig6b.py
 ```
 
 ## Folder organization and its related information
@@ -42,8 +54,8 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 │   ├── download_data.sh 從 GEO / UCSC 下載資料
 │   ├── fig1c/           figure1C_clustering.R、README.md
 │   ├── fig2a/           make_track.py、tableS3_to_bed.py、fig2a_tracks.ini、run_fig2a.sh、README.md
-│   ├── fig2b/           Duncan
-│   ├── fig6b/           Duncan
+│   ├── fig2b/           extract_bithorax_gcmap.py、plot_Fig2B.py、README.md
+│   ├── fig6b/           reproduce_fig6b.py、fig6b_fastlo.R、fig6b.py、ReadME.md
 │   └── go_analysis/     01_count_matrix.R、02_deseq2.R、03_go_enrichment.R、run_go.sh、README.md
 ├── data/                annotation/、fig6_data/（Table S3）等小型檔案；大型資料不上傳
 ├── results/             fig1c/、fig2a/、fig2b/、fig6b/、go_analysis/
@@ -52,22 +64,16 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 
 ### docs
 * Presentation：`docs/1151_bioinformatics_FP_group3.pdf`（**01.02 9:20 am** 前上傳）
-* Related documents（software user guide）：
-  * Fig. 2A 操作說明：[`code/fig2a/README.md`](code/fig2a/README.md)
-  * GO 分析操作說明：[`code/go_analysis/README.md`](code/go_analysis/README.md)
-    * Fig. 1C 操作說明：[`code/fig1c/README.md`](code/fig1c/README.md)
-
 
 ### data (do not upload fastq file)
-本專題從 GEO 上作者處理好的檔案開始，不重新比對 reads；
-大型檔案用 `code/download_data.sh` 重新下載，`.gitignore` 已排除。
+本專題使用 GEO 上作者處理好的檔案。Fig. 2A 和 GO 分析的資料由 `code/download_data.sh` 下載。Hi-C 矩陣依 Fig. 1C、Fig. 2B 和 Fig. 6B 各自的操作說明從 GEO 下載。Fig. 2B 也可以直接使用 repo 內的區域矩陣 CSV 繪圖。
 
 | 資料 | Source | Format | Size* |
 |---|---|---|---|
 | ChIP-seq（Ras3：CTCF、Cp190 × 2 重複） | GEO GSE198762 | WIG，dm6 | ___ |
 | RNA-seq（6 樣本 × 2 股） | GEO GSE198761 | BED（第 4 欄為訊號值），dm6 | ___ |
 | H3K27me3 ChIP-chip（BG3） | GEO GSE20780 | bedGraph（M values），dm3 | ___ |
-| Hi-C 接觸矩陣 | GEO GSE198760 | .gcmap（HDF5），5 kb | ___ |
+| Hi-C 接觸矩陣 | GEO GSE198760 | .gcmap.gz（壓縮的 HDF5），含 5 kb 與 40 kb 資料 | ___ |
 | Insulator 清單 | 論文 Table S3（`data/fig6_data/`） | .xlsx（745 筆） | 84 KB |
 | dm6 基因註解、dm3→dm6 chain | UCSC | .gtf.gz、.chain.gz | ___ |
 
@@ -83,12 +89,15 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 | Fig. 2A | Python 3.10、bedtools、UCSC bedGraphToBigWig / liftOver、pyGenomeTracks、openpyxl |
 | GO | R 4.3：rtracklayer、GenomicRanges、GenomicFeatures、TxDb.Dmelanogaster.UCSC.dm6.ensGene、DESeq2、clusterProfiler、org.Dm.eg.db、ggplot2、stringr |
 | Fig. 1C | R（base R：`cor`、`hclust`、`graphics`）、Bioconductor `rhdf5` |
-| Fig. 2B / 6B | TODO（h5py、pandas、numpy、matplotlib） |
+| Fig. 2B | Python（numpy、pandas、matplotlib；擷取矩陣另需 h5py） |
+| Fig. 6B | Python（numpy、pandas、matplotlib、h5py、openpyxl），Rscript（base R 的 `loess()`） |
 
 * Analysis steps
   * Fig. 2A：下載 → `make_track.py` 裁區域、切開重疊區間、2 重複取平均 → H3K27me3 liftOver dm3→dm6 → bedGraphToBigWig → 基因（dm6 RefSeq）與 insulator（Table S3）註解 → pyGenomeTracks
+  * Fig. 2B：擷取 dm6 chr3R 的 5 kb 接觸矩陣，將每組的兩個重複相加後畫成三張熱圖。
+  * Fig. 6B：六個樣本按染色體臂與接觸距離分組後一起做 fastlo 校正，再按重複編號計算 Cp190-KO − Ras3，繪出絕緣子與抽樣對照區域的平均差值和標準誤。
   * GO：BED → 每個基因的 count（訊號值 × 重疊長度 ÷ read 長度）→ DESeq2（Cp190-KO、CTCF-KO 各對 Control，padj < 0.05、|log2FC| > 1）→ clusterProfiler enrichGO（BP，背景 = 有表現的基因）
-   * Fig. 1C：驗證 6 個 `dm6.gcmap.gz` 檔名與重複編號 → `rhdf5` 讀取 5 條主要染色體（`chr2L`、`chr2R`、`chr3L`、`chr3R`、`chrX`）的 40 kb 矩陣與 `bNoData` 標記 → 篩選共同有效 bin（非 no-data 且非零接觸數 ≥ 2）→ 取上三角且距離 1–40 bins（≤ 1.6 Mb）的 bin pairs → 計算成對 Spearman ρ → 以 `1 − |ρ|` 進行 average linkage（UPGMA）階層式分群 → 輸出 `figure1C_clustering.png` 與 `figure1C_spearman_matrix.csv`，並執行 Fig. S4 四種組合（Spearman/Pearson × average/complete）穩健性檢查（`figure1C_robustness.png`）
+  * Fig. 1C：驗證 6 個 `dm6.gcmap.gz` 檔名與重複編號 → `rhdf5` 讀取 5 條主要染色體（`chr2L`、`chr2R`、`chr3L`、`chr3R`、`chrX`）的 40 kb 矩陣與 `bNoData` 標記 → 篩選共同有效 bin（非 no-data 且非零接觸數 ≥ 2）→ 取上三角且距離 1–40 bins（≤ 1.6 Mb）的 bin pairs → 計算成對 Spearman ρ → 以 `1 − |ρ|` 進行 average linkage（UPGMA）階層式分群 → 輸出 `figure1C_clustering.png` 與 `figure1C_spearman_matrix.csv`，並執行 Fig. S4 四種組合（Spearman/Pearson × average/complete）穩健性檢查（`figure1C_robustness.png`）
 
 ### results
 * Which part of the paper do you reproduce?
