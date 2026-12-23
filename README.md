@@ -17,29 +17,54 @@ Kahn TG, Savitsky M, Kuong C, Jacquier C, Cavalli G, Chang JM, Schwartz YB. *Sci
 | Fig. 6B | 六份 5 kb dm3 Hi-C 矩陣放在 `data/fig6_data/`，搭配 repo 內的 Table S3、Python 和 `Rscript` | [Fig. 6B README](code/fig6b/ReadME.md) |
 | GO 富集分析 | 使用 `fp-r`，下載六個樣本的 RNA-seq BED 檔 | [GO 分析 README](code/go_analysis/README.md) |
 
-先依各操作說明安裝套件、準備資料，再從 repo 根目錄執行下列指令。
+以下五項可以各自執行。先依上表的操作說明準備資料，再從 repo 根目錄執行你需要的區塊。
+
+#### Fig. 1C
+
+先把六份 dm6 `.gcmap.gz` 放進 `HiC_Data/`，並在這次要使用的 R 環境安裝 `rhdf5`。
 
 ```bash
-# Fig. 2A：bithorax complex 訊號軌
-conda env create -f code/env/tracks.yml && conda activate fp-tracks
+Rscript code/fig1c/figure1C_clustering.R
+```
+
+#### Fig. 2A
+
+第一次執行先用 `conda env create -f code/env/tracks.yml` 建立環境。
+
+```bash
+conda activate fp-tracks
 bash code/download_data.sh fig2a
 bash code/fig2a/run_fig2a.sh --input data/raw --output results/fig2a
+```
 
-# GO 富集分析（RNA-seq）
-conda env create -f code/env/r-go.yml && conda activate fp-r
+#### Fig. 2B
+
+使用 repo 內的六份 CSV。括號內的指令會在 `results/fig2b/` 讀取 CSV 和輸出圖檔，結束後會回到原本的目錄。
+
+```bash
+python -m pip install numpy pandas matplotlib
+(cd results/fig2b && python ../../code/fig2b/plot_Fig2B.py)
+```
+
+#### Fig. 6B
+
+先把六份 dm3 `.gcmap.gz` 放進 `data/fig6_data/`，並確認終端機可執行 `Rscript`。
+
+```bash
+python -m pip install numpy pandas matplotlib h5py openpyxl
+python code/fig6b/reproduce_fig6b.py
+```
+
+#### GO 富集分析
+
+第一次執行先用 `conda env create -f code/env/r-go.yml` 建立環境。
+
+```bash
+conda activate fp-r
 bash code/download_data.sh go
 Rscript code/go_analysis/01_count_matrix.R --input data/raw/rnaseq --output data/processed/rnaseq_gene_counts.csv
 Rscript code/go_analysis/02_deseq2.R --input data/processed/rnaseq_gene_counts.csv --output results/go_analysis
 Rscript code/go_analysis/03_go_enrichment.R --input results/go_analysis --output results/go_analysis
-
-# Fig. 1C：Hi-C 階層式分群與穩健性檢查（需先將 6 個 dm6.gcmap.gz 放入 HiC_Data/）
-Rscript code/fig1c/figure1C_clustering.R
-
-# Fig. 2B：使用 repo 內的六份 CSV 繪圖
-(cd results/fig2b && python ../../code/fig2b/plot_Fig2B.py)
-
-# Fig. 6B：使用六份 dm3 Hi-C 矩陣重算 Cp190-KO 曲線
-python code/fig6b/reproduce_fig6b.py
 ```
 
 ## Folder organization and its related information
@@ -85,7 +110,7 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 | 部分 | 套件 |
 |---|---|
 | Fig. 2A | Python 3.10、bedtools、UCSC bedGraphToBigWig / liftOver、pyGenomeTracks、openpyxl |
-| GO | R 4.3：rtracklayer、GenomicRanges、GenomicFeatures、TxDb.Dmelanogaster.UCSC.dm6.ensGene、DESeq2、clusterProfiler、org.Dm.eg.db、ggplot2、stringr |
+| GO | R 4.4+：rtracklayer、GenomicRanges、GenomicFeatures、TxDb.Dmelanogaster.UCSC.dm6.ensGene、DESeq2、clusterProfiler、org.Dm.eg.db、ggplot2、stringr |
 | Fig. 1C | R（base R：`cor`、`hclust`、`graphics`）、Bioconductor `rhdf5` |
 | Fig. 2B | Python（numpy、pandas、matplotlib；擷取矩陣另需 h5py） |
 | Fig. 6B | Python（numpy、pandas、matplotlib、h5py、openpyxl），Rscript（base R 的 `loess()`） |
