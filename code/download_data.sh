@@ -26,10 +26,14 @@ fetch() {  # fetch <輸出資料夾> <GSM 編號> <檔名>
   mkdir -p "$dir"
   if [[ -s "$dir/$file" ]]; then echo "  已存在：$file"; return; fi
   echo "  下載：$file"
-  if ! curl -fL --retry 3 -o "$dir/$file.part" "$url"; then
-    rm -f "$dir/$file.part"
-    echo "  !! 失敗：$url"
-    echo "     請到 https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=$gsm 確認正確檔名，改這支 script 裡的檔名再跑一次"
+  local try
+  for try in 1 2 3 4 5 6 7 8 9 10; do   # NCBI 常中途斷線：用 -C - 從斷掉的地方續傳
+    curl -fL -C - -o "$dir/$file.part" "$url" && break
+    echo "  斷線，5 秒後續傳（第 $try 次）…"; sleep 5
+  done
+  if ! gzip -t "$dir/$file.part" 2>/dev/null; then
+    echo "  !! 下載不完整：$url"
+    echo "     再跑一次同一個指令就會從斷掉的地方繼續；若一直失敗，到 https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=$gsm 確認檔名"
     return 1
   fi
   mv "$dir/$file.part" "$dir/$file"

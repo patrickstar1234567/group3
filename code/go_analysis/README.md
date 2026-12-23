@@ -39,14 +39,14 @@ BiocManager::install(c("rtracklayer", "GenomicRanges", "GenomicFeatures",
 
 門檻：padj < 0.05 且 |log2FC| > 1；GO 用 Biological Process、BH 校正。
 
-## 跟前一屆（1141 group1）做法的差別
+## 設計重點
 
-1. **count 的算法**：GEO 的 BED 檔第 4 欄是訊號值（coverage），不是一條條 read。前一屆用 `countSubjectHits()`
-   數「有幾段區間碰到基因」，那其實是在數訊號值變了幾次。我們改成 Σ(訊號值 × 重疊長度) ÷ read 長度（126 bp），
+1. **count 的算法**：GEO 的 BED 檔第 4 欄是訊號值（coverage），不是一條條 read。若只用 `countSubjectHits()`
+   數「有幾段區間碰到基因」，其實是在數訊號值變了幾次。我們用 Σ(訊號值 × 重疊長度) ÷ read 長度（126 bp），
    比較接近真正的 read 數；程式會自動判斷檔案是 coverage 還是 read，兩種都能處理。
-2. **GO 的背景基因**：改用「這些細胞裡有表現的基因」當 universe。前一屆用全基因體當背景，
-   結果出現 sensory perception of smell、inter-male aggressive behavior 這類細胞株本來就不會表現的功能。
-   兩種背景都會輸出（`*_genomeUniverse.csv` 是前一屆的做法），可以直接在簡報比較。
+2. **GO 的背景基因**：用「這些細胞裡有表現的基因」當 universe。若用全基因體當背景，
+   細胞株本來就不會表現的功能（例如嗅覺相關）也容易「看起來」顯著。
+   兩種背景都會輸出（`*_genomeUniverse.csv` 是全基因體背景），方便比較。
 3. **組別依欄名判斷**（Ras3 / CPR6 / CTCF），不靠檔案排列順序；上調、下調基因分開做 GO。
 4. **多了品質檢查**：PCA 看重複樣本有沒有聚在一起、火山圖看差異基因分布。
 5. **路徑都是相對路徑**，在 repo 根目錄就能跑，不用改 `setwd()`。

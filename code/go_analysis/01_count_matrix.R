@@ -7,9 +7,9 @@
 #       --output data/processed/rnaseq_gene_counts.csv --read-length 126
 #   （三個參數都有預設值，可省略）
 #
-# 跟前一屆做法的差別：
-#   前一屆用 countSubjectHits() 數「有幾段 BED 區間碰到這個基因」。如果 BED 檔其實是
-#   coverage track（第 4 欄是訊號值），區間數只代表「訊號值變了幾次」，不是 read 數。
+# 計數方式：
+#   如果只用 countSubjectHits() 數「有幾段 BED 區間碰到這個基因」，當 BED 檔其實是
+#   coverage track（第 4 欄是訊號值）時，區間數只代表「訊號值變了幾次」，不是 read 數。
 #   這支程式會先看第 4 欄：
 #     - 是數字 → coverage 模式：每個基因 count ≈ Σ(訊號值 × 重疊長度) ÷ read 長度
 #     - 不是數字（真的是一條條 read）→ read 模式：數每個基因被幾條 read 碰到

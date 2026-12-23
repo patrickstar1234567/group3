@@ -60,12 +60,12 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 
 | 資料 | Source | Format | Size* |
 |---|---|---|---|
-| ChIP-seq（Ras3：CTCF、Cp190 × 2 重複） | GEO GSE198762 | WIG，dm6 | ___ |
-| RNA-seq（6 樣本 × 2 股） | GEO GSE198761 | BED（第 4 欄為訊號值），dm6 | ___ |
-| H3K27me3 ChIP-chip（BG3） | GEO GSE20780 | bedGraph（M values），dm3 | ___ |
+| ChIP-seq（Ras3：CTCF、Cp190 × 2 重複，4 檔） | GEO GSE198762 | WIG，dm6 | 395 MB |
+| RNA-seq（6 樣本 × 2 股，12 檔） | GEO GSE198761 | BED（第 4 欄為訊號值），dm6 | 3.0 GB |
+| H3K27me3 ChIP-chip（BG3，2 檔） | GEO GSE20780 | bedGraph（M values），dm3 | 83 MB |
 | Hi-C 接觸矩陣 | GEO GSE198760 | .gcmap（HDF5），5 kb | ___ |
 | Insulator 清單 | 論文 Table S3（`data/fig6_data/`） | .xlsx（745 筆） | 84 KB |
-| dm6 基因註解、dm3→dm6 chain | UCSC | .gtf.gz、.chain.gz | ___ |
+| dm6 基因註解、dm3→dm6 chain、染色體長度 | UCSC | .gtf.gz、.chain.gz、.txt | 6.8 MB |
 
 \* 下載後用 `du -sh data/raw/*` 填入。原始 FASTQ 在 SRA：共 56 runs、約 233 GB、約 75 億條 reads（Hi-C 196.5 GB、RNA-seq 25.9 GB、ChIP-seq 10.5 GB），本專題不下載。
 
@@ -77,7 +77,7 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 | 部分 | 套件 |
 |---|---|
 | Fig. 2A | Python 3.10、bedtools、UCSC bedGraphToBigWig / liftOver、pyGenomeTracks、openpyxl |
-| GO | R 4.3：rtracklayer、GenomicRanges、GenomicFeatures、TxDb.Dmelanogaster.UCSC.dm6.ensGene、DESeq2、clusterProfiler、org.Dm.eg.db、ggplot2、stringr |
+| GO | R ≥ 4.4：rtracklayer、GenomicRanges、GenomicFeatures、TxDb.Dmelanogaster.UCSC.dm6.ensGene、DESeq2、clusterProfiler、org.Dm.eg.db、ggplot2、stringr |
 | Fig. 1C | TODO（h5py、numpy、sva/ComBat、limma、dendextend、pheatmap） |
 | Fig. 2B / 6B | TODO（h5py、pandas、numpy、matplotlib） |
 
@@ -89,10 +89,13 @@ idea by Noble WS (2009) [A Quick Guide to Organizing Computational Biology Proje
 ### results
 * Which part of the paper do you reproduce?
   * Fig. 1C、Fig. 2A、Fig. 2B、Fig. 6B，加上延伸的 GO 富集分析（論文沒有）
-* Any improvement or change in your package?（與前一屆 1141 group1 做法相比）
+* Any improvement or change in your package?
   * Fig. 2A：自寫 `make_track.py` 處理重疊區間，保留 ChIP 峰形（`bedtools merge` 會把首尾相接的區間平均成方塊）；基因與 insulator 改用真實 dm6 座標（RefSeq、Table S3）；只處理要畫的區域，筆電可跑
-  * GO：count 改用 coverage × 長度換算（原本是數區間個數）；GO 背景改為有表現的基因；上下調分開；增加 PCA、火山圖品質檢查
-  * 結果與論文是否一致：TODO（跑完填）
+  * GO：count 用 coverage × 長度換算（不是數區間個數）；GO 背景用有表現的基因；上下調分開；有 PCA、火山圖品質檢查
+  * 結果與論文是否一致：
+    * Fig. 2A：與原圖一致。H3K27me3 覆蓋整個 bithorax、在 Abd-B 之後下降（約 16,760 kb 的缺口原圖也有）；CTCF、Cp190 峰位置相同（Fub、Mcp、Fab-8）；Ubx、abd-A、Abd-B 幾乎無表現，RNA 訊號只在兩側。差異：未畫手繪的調控區色塊；insulator 只標 Table S3 顯著位點
+    * GO（延伸，論文沒有）：6,781 個有表現基因；Cp190-KO 上調 366、下調 267，CTCF-KO 上調 227、下調 95；PCA 中重複樣本依組別分群。Cp190-KO 上調基因富集 pattern specification、imaginal disc development；改用有表現基因當背景後，顯著 GO term 由 649 → 331（Cp190）、307 → 132（CTCF）
+    * Fig. 1C / 2B / 6B：TODO
 
 ## References
 * Packages you use

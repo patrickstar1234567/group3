@@ -6,14 +6,14 @@
 #   Rscript code/go_analysis/03_go_enrichment.R --input results/go_analysis --output results/go_analysis
 #   （--input 是 02 的輸出資料夾；--output 省略時同 --input）
 #
-# 跟前一屆做法的差別：
+# 背景基因的選擇：
 #   背景基因 (universe) 用「這些細胞裡有表現的基因」，不是整個果蠅基因體。
 #   細胞株本來就不表現嗅覺受器、光受器等基因；用全基因體當背景，
 #   這類 GO term 很容易「看起來」顯著。兩種背景的結果都會輸出，方便在簡報比較。
 #
 # 輸出（每個 KO 各一組）：
 #   GO_<KO>_<all|up|down>.csv        富集結果表（背景 = 有表現的基因）
-#   GO_<KO>_all_genomeUniverse.csv   對照：背景 = 全基因體（前一屆的做法）
+#   GO_<KO>_all_genomeUniverse.csv   對照：背景 = 全基因體
 #   GO_<KO>_dotplot.png              點圖（all，前 20 個 term）
 # ==============================================================================
 suppressPackageStartupMessages({
